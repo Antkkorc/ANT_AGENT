@@ -1,0 +1,23 @@
+# Secrets — never commit
+.env
+.env.agent
+config/config.json
+
+# Runtime data
+workspace/
+logs/
+data/
+keys/
+
+# Python
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node (skill scripts)
+**/node_modules/
+
+# OS
+.DS_Store
+Thumbs.db

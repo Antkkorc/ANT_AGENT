@@ -1,0 +1,52 @@
+# 1st.ANT Python agent — container stack.
+# Independent of docker-compose.yml (that one runs the ARTEX Go platform).
+#
+# Setup:
+#   cp .env.agent.example .env.agent      # fill in your API keys
+#   docker compose -f docker-compose.agent.yml build
+#   docker compose -f docker-compose.agent.yml run --rm agent --health
+#   docker compose -f docker-compose.agent.yml run --rm agent -t "nmap -sV scanme.nmap.org"
+#
+# Interactive mode (needs a TTY):
+#   docker compose -f docker-compose.agent.yml run --rm agent
+#
+# The container IS the Kali environment: wsl_exec runs locally, MT5 is disabled.
+
+services:
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    image: 1stant-agent:local
+
+    # Interactive TUI support; harmless for one-shot -t/--ctf/--health runs.
+    stdin_open: true
+    tty: true
+    init: true
+
+    # Keys + settings come from the host environment / .env.agent, never baked
+    # into the image. Keys are also accepted straight from the shell env.
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_API_KEYS=${GROQ_API_KEYS:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - CF_ACCOUNT_ID=${CF_ACCOUNT_ID:-}
+      - CF_API_TOKEN=${CF_API_TOKEN:-}
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
+      # Supabase persistence (ANT_AGENT). Empty = local files only.
+      - SUPABASE_URL=${SUPABASE_URL:-}
+      - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY:-}
+
+    volumes:
+      # Persist the agent's working files/history and let you edit skills live.
+      - ./workspace:/app/workspace
+      - ./skills:/app/skills
+      - ./logs:/app/logs
+
+    # Default command comes from the image (interactive). Override per run, e.g.:
+    # command: python3 agent.py --config config/config.container.json -t "..."

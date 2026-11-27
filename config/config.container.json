@@ -1,0 +1,29 @@
+{
+  "agent_name": "1st.ANT",
+  "backend": "auto",
+  "model": "",
+  "ask_before_switch": false,
+
+  "browser_headless": true,
+  "workspace": "workspace",
+  "max_steps": 40,
+
+  "wsl_enabled": false,
+  "wsl_distro": "",
+
+  "mt5_enabled": false,
+  "mt5_live_trading": false,
+  "mt5_max_lot": 0.10,
+  "mt5_magic": 20261122,
+
+  "scope_enabled": true,
+  "scope_allowlist": [],
+  "scope_auto_allow_instances": true,
+
+  "ctfd_url": "",
+  "platform": "htb",
+  "ctf_workers": 0,
+  "ollama_max_parallel": 2,
+
+  "mcp_servers": {}
+}

@@ -1,0 +1,17 @@
+# Core runtime
+aiohttp>=3.9.0
+python-dotenv>=1.0.0
+
+# Browser automation (setup.py also downloads the Chromium build)
+playwright>=1.40
+
+# Optional — free audio-captcha transcription
+SpeechRecognition>=3.10
+pydub>=0.25
+
+# MetaTrader5 is Windows-only and auto-installed by tools/mt5.py on first use,
+# so it is intentionally not pinned here (it would break Linux/macOS installs).
+
+# After installation, run once:
+#   python -m playwright install chromium
+# (setup.py does this for you automatically)

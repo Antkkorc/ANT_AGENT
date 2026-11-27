@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1
+#
+# 1st.ANT — the Python autonomous security/dev agent (agent.py + core/ + tools/).
+# This is SEPARATE from the ARTEX Go platform image (./Dockerfile, docker-compose.yml),
+# which is left untouched.
+#
+# The agent normally drives security tooling through WSL/Kali on a Windows host.
+# In this image the container *is* the Kali environment, so wsl_exec runs locally
+# (os.name != "nt" path). MT5 (Windows-only) is disabled automatically.
+#
+#   docker compose -f docker-compose.agent.yml build
+#   docker compose -f docker-compose.agent.yml run --rm agent --help
+#
+# --------------------------------------------------------------- Go recon tools ---
+# subfinder / httpx / nuclei / waybackurls / gau / gitleaks, built static.
+FROM golang:1.26-bookworm AS gotools
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+RUN go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest && \
+    go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest && \
+    go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest && \
+    go install -v github.com/tomnomnom/waybackurls@latest && \
+    go install -v github.com/lc/gau/v2/cmd/gau@latest && \
+    go install -v github.com/zricethezav/gitleaks/v8@latest
+
+# ------------------------------------------------------------------- runtime ---
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1
+
+# Core tooling + the Kali security tools the agent calls (setup.py OPTIONAL_TOOLS).
+# Chromium's own runtime libs are left to `playwright install-deps` below: on
+# Kali rolling (Debian testing) many libs were renamed with the t64 ABI change,
+# so a hand-written list would be fragile.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3 python3-pip python3-venv \
+        git curl wget ca-certificates unzip less tini ffmpeg \
+        nmap gobuster nikto john hashcat hydra sqlmap ffuf binwalk adb \
+        binutils dnsutils whois netcat-traditional iproute2 procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Static Go recon binaries from the builder stage.
+COPY --from=gotools /go/bin/ /usr/local/bin/
+
+WORKDIR /app
+
+# Python deps first (cache layer), then the Chromium browser build.
+COPY requirements.txt ./
+RUN python3 -m pip install -r requirements.txt
+
+# Playwright Chromium (~150 MB) plus its distro-specific runtime libs.
+RUN python3 -m playwright install --with-deps chromium || \
+    python3 -m playwright install chromium
+
+# Agent source + baked container config (no secrets — keys arrive via env).
+COPY . /app
+RUN mkdir -p /app/workspace /app/logs
+
+ENV ANT_CONFIG=config/config.container.json
+EXPOSE 8788
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python3", "agent.py", "--config", "config/config.container.json"]

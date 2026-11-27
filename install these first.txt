@@ -1,0 +1,13 @@
+cd ant_v4
+python setup.py          # Windows: py -3 setup.py
+
+wsl --install -d kali-linux      # once, then reboot if asked
+python setup.py                  # re-run: auto-enables WSL in config
+wsl -d kali-linux -u root -- bash -c "apt update && apt install -y nmap gobuster nikto hydra sqlmap ffuf whatweb binwalk john hashcat adb ffmpeg"
+
+python setup.py --interactive    # only if you want to type keys here
+python agent.py                  # interactive
+python agent.py -t "scan 10.10.10.5"   # single task
+python agent.py --health         # pings every configured key
+python selftest.py               # internal checks
+

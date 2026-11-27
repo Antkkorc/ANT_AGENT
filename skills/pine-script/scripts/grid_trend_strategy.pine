@@ -1,0 +1,77 @@
+//@version=6
+// 1-minute trend-following grid strategy.
+// Trend: market structure (higher highs/lows) + regression slope in ATR units.
+// No RSI, no MACD, no oscillators.
+strategy("1m Trend Grid (structure)", shorttitle="TrendGrid", overlay=true,
+     pyramiding=6, initial_capital=10000,
+     default_qty_type=strategy.fixed, default_qty_value=0.10,
+     commission_type=strategy.commission.percent, commission_value=0.02,
+     calc_on_every_tick=false)
+
+// ── inputs ──────────────────────────────────────────────────────────
+atrLen      = input.int(14, "ATR length", minval=2)
+structBars  = input.int(90, "Structure bars", minval=30)
+slopeMin    = input.float(0.04, "Min slope (ATR per bar)", step=0.01, minval=0.0)
+gridStepAtr = input.float(0.80, "Grid step (ATR)", step=0.05, minval=0.1)
+maxLevels   = input.int(4, "Max grid levels", minval=1)
+useTp       = input.bool(true, "Basket take profit")
+tpAtr       = input.float(2.00, "Basket TP (ATR)", step=0.1)
+trailActAtr = input.float(0.50, "Trail activation (ATR)", step=0.05)
+trailOffAtr = input.float(0.35, "Trail offset (ATR)", step=0.05)
+
+// ── trend filter ────────────────────────────────────────────────────
+atr  = ta.atr(atrLen)
+seg  = math.max(8, int(structBars / 3))
+
+recentHigh = ta.highest(high[1], seg)
+prevHigh   = ta.highest(high[1 + seg], seg)
+recentLow  = ta.lowest(low[1], seg)
+prevLow    = ta.lowest(low[1 + seg], seg)
+
+upStruct = recentHigh > prevHigh and recentLow > prevLow
+dnStruct = recentHigh < prevHigh and recentLow < prevLow
+
+lrNow = ta.linreg(close, structBars, 0)
+lrOld = ta.linreg(close, structBars, structBars - 1)
+slope = (lrNow - lrOld) / (structBars - 1)
+need  = slopeMin * atr
+trend = upStruct and slope > need ? 1 : dnStruct and slope < -need ? -1 : 0
+
+// ── exports for visual inspection ───────────────────────────────────
+plot(trend > 0 ? low : na,  "Bull trend", color=color.new(color.teal, 0), style=plot.style_circles)
+plot(trend < 0 ? high : na, "Bear trend", color=color.new(color.red, 0),  style=plot.style_circles)
+
+// ── exits: basket TP, trend flip, trailing ─────────────────────────
+avg  = strategy.position_avg_price
+gain = strategy.position_size > 0 ? close - avg : strategy.position_size < 0 ? avg - close : 0.0
+
+if useTp and strategy.position_size != 0 and not na(atr) and gain >= tpAtr * atr
+    strategy.close_all(comment="basket tp")
+
+if strategy.position_size > 0 and trend == -1
+    strategy.close_all(comment="trend flip")
+if strategy.position_size < 0 and trend == 1
+    strategy.close_all(comment="trend flip")
+
+if strategy.position_size != 0 and not na(atr) and atr > 0
+    strategy.exit("trail",
+         trail_points = trailActAtr * atr / syminfo.mintick,
+         trail_offset = trailOffAtr * atr / syminfo.mintick)
+
+// ── entries: one leg per 1m candle, trend direction only ───────────
+canAddLong  = strategy.position_size > 0 and strategy.opentrades < maxLevels and
+              not na(avg) and close <= avg - gridStepAtr * atr
+canAddShort = strategy.position_size < 0 and strategy.opentrades < maxLevels and
+              not na(avg) and close >= avg + gridStepAtr * atr
+
+if trend == 1
+    if strategy.position_size == 0
+        strategy.entry("L0", strategy.long, comment="trend buy")
+    else if canAddLong
+        strategy.entry("L" + str.tostring(strategy.opentrades + 1), strategy.long, comment="grid add")
+
+if trend == -1
+    if strategy.position_size == 0
+        strategy.entry("S0", strategy.short, comment="trend sell")
+    else if canAddShort
+        strategy.entry("S" + str.tostring(strategy.opentrades + 1), strategy.short, comment="grid add")
