@@ -24,6 +24,7 @@ import json
 import os
 import queue
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Optional
@@ -104,6 +105,19 @@ class _SupabaseSink:
     @property
     def sid(self) -> Optional[str]:
         return self.current_sid
+
+    def flush(self, timeout: float = 5.0) -> bool:
+        """Wait up to timeout for queued writes; return False if still pending."""
+        if not self.enabled:
+            return True
+        deadline = time.monotonic() + max(0.0, timeout)
+        with self._q.all_tasks_done:
+            while self._q.unfinished_tasks:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._q.all_tasks_done.wait(remaining)
+        return True
 
     # ── public API (all best-effort) ─────────────────────────────────────
     def start_session(self, sid: str, title: str = "", mode: str = "",

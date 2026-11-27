@@ -19,6 +19,7 @@ from core.memory     import Memory
 from core.loop       import AgentLoop
 from core.intent     import classify as classify_intent
 from core.monitor   import BehaviorMonitor
+from core.db        import db
 from ui.terminal     import TerminalUI
 from tools.registry  import ToolRegistry
 
@@ -226,6 +227,10 @@ async def main():
         except Exception:
             pass
         await llm.close()
+        try:
+            await asyncio.to_thread(db.flush)
+        except Exception:
+            pass
 
     return 0
 
