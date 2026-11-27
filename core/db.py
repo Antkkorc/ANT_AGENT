@@ -38,6 +38,10 @@ class _SupabaseSink:
     def __init__(self, cfg: Optional[dict] = None):
         cfg = cfg or {}
         self.url = str(cfg.get("supabase_url") or os.environ.get("SUPABASE_URL") or "").rstrip("/")
+        # Accept either the bare project URL or one that wrongly includes the
+        # REST suffix (e.g. .../rest/v1) — normalize to the base URL.
+        if self.url.endswith("/rest/v1"):
+            self.url = self.url[: -len("/rest/v1")]
         self.key = str(
             cfg.get("supabase_service_key")
             or os.environ.get("SUPABASE_SERVICE_KEY")
